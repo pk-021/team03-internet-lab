@@ -5,7 +5,7 @@
 | Name | Roll Number |
 | :--- | :--- |
 | Pawan Kharel | 079BCT056 |
-| Prashansa Shrestha | 079BCT060 |
+| Prashansa Shrestha | 079BCT061 |
 | Utsav Acharya | 079BCT093 |
 
 ## Description
