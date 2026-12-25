@@ -1,0 +1,454 @@
+% Compile with XeLaTeX (twice).
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=1in,headheight=15pt]{geometry}
+\usepackage{fontspec}
+\usepackage{graphicx,booktabs,array,tabularx,fancyhdr,xcolor,enumitem,float}
+\usepackage{listings,tikz}
+\usetikzlibrary{positioning}
+\usepackage[most]{tcolorbox}
+\usepackage[font=small]{caption}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Lab No.: 0 - Environment Setup},pdfauthor={Team 03}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Internet and Intranet}
+\rhead{Lab 0: Environment Setup}
+\cfoot{\thepage}
+
+% ---------- code boxes ----------
+\definecolor{term}{HTML}{1E1E22}
+\definecolor{tgreen}{HTML}{4EC98F}
+\definecolor{tblue}{HTML}{7FB8E8}
+\lstdefinestyle{dark}{basicstyle=\ttfamily\scriptsize\color{white},columns=fullflexible,
+  keepspaces=true,breaklines=true,showstringspaces=false,
+  literate={pawan@ns1}{{\color{tgreen}pawan@ns1}}9 {pawan@ns2}{{\color{tgreen}pawan@ns2}}9
+           {PS>}{{\color{tgreen}PS>}}3}
+\emergencystretch=3em
+\newtcblisting{code}{enhanced,breakable=false,colback=term,colframe=term,arc=3pt,
+  left=6pt,right=6pt,top=2pt,bottom=2pt,listing only,listing options={style=dark}}
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcommand{\why}[2]{\cmd{#1} #2\par}
+\newenvironment{whys}{\begingroup\small\setlength{\parskip}{0pt}}{\par\endgroup}
+
+\newcommand{\term}[3]{\begin{figure}[H]\centering
+  \includegraphics[width=#1\linewidth]{screenshots/#2}\caption{#3}\end{figure}}
+
+\begin{document}
+
+% ---------- cover ----------
+\begin{titlepage}
+\centering
+{\Large\bfseries TRIBHUVAN UNIVERSITY\par}
+\vspace{6pt}
+INSTITUTE OF ENGINEERING\par
+PULCHOWK CAMPUS\par
+{\small Department of Electronics and Computer Engineering\par}
+\vspace{28pt}
+\includegraphics[width=3.3cm]{tu_logo.png}\par
+\vspace{28pt}
+Internet and Intranet Laboratory\par
+\vspace{14pt}
+\rule{0.85\textwidth}{0.6pt}\par
+\vspace{6pt}
+{\small\bfseries Lab No.: 0\par}
+\vspace{8pt}
+{\Large\bfseries Environment Setup\par}
+\vspace{10pt}
+\rule{0.85\textwidth}{0.6pt}\par
+\vspace{10pt}
+{\small Group: Team 03\par}
+{\footnotesize 25 December 2026\par}
+\vspace{40pt}
+\begin{minipage}[t]{0.46\textwidth}
+\raggedright{\small\bfseries Submitted to}\par\footnotesize
+Dr. Babu R. Dawadi\\Jallaudin Mansoor\\Pulchowk Campus
+\end{minipage}\hfill
+\begin{minipage}[t]{0.46\textwidth}
+\raggedleft{\small\bfseries Submitted by}\par\footnotesize
+Pawan Kharel (079BCT056)\\Prashansa Shrestha (079BCT061)\\Utsav Acharya (079BCT093)
+\end{minipage}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Objective}
+This laboratory prepared the working environment for the rest of the Internet and Intranet course. The later laboratories install network services, beginning with a DNS server in Lab 1, and each of them needs machines that have fixed addresses, can reach the internet to download packages, and can be managed from the student's own computer. Rather than using physical servers, we built this environment as two virtual machines on a single laptop, so that the services could be configured and tested without affecting a real network.
+
+The specific objectives of the laboratory were:
+\begin{enumerate}
+\item To create two Ubuntu Server virtual machines in Oracle VirtualBox, one for the primary services and one to act as the secondary DNS server.
+\item To give each machine two network adapters, a NAT adapter for reaching the internet and a host-only adapter for communication inside the lab network.
+\item To configure static IPv4 and IPv6 addresses on the host-only interface of each machine using Netplan.
+\item To log in to both machines remotely from the host computer using SSH.
+\item To install Docker Engine together with the Docker Compose plugin, and to confirm that Docker works.
+\item To enable the UFW firewall on the machines without losing remote access over SSH.
+\item To create a shared Git repository in which the group can keep configurations, screenshots and reports.
+\item To install on the host computer the tools that will be needed in the coming laboratories.
+\end{enumerate}
+
+\section{Theory}
+\subsection{Virtual Machine}
+A virtual machine is a computer that exists in software. It is given its own virtual processor, memory, disk and network cards, and it runs its own operating system as though it were a separate physical computer. The program that creates and runs virtual machines is called a hypervisor. In this laboratory the hypervisor was Oracle VirtualBox, which runs as an application on the Windows host and divides the laptop's resources among the guest systems.
+
+Virtual machines suit laboratory work for several reasons. Several servers can run on one computer at the same time, each guest is isolated from the others and from the host, and the state of a machine can be saved as a snapshot. If a later configuration fails badly, the machine can be returned to the snapshot instead of being installed again from the beginning. A full clone can also be used to produce a second server from one that is already prepared.
+
+\subsection{NAT Networking}
+Network Address Translation (NAT) is a method in which addresses in a private network are replaced by another address when traffic leaves that network. In VirtualBox NAT mode, the hypervisor behaves like a small router placed in front of the guest. The guest receives a private address by DHCP, and its outgoing connections are carried through the network connection of the host computer.
+
+This arrangement gives the guest internet access with almost no configuration. Its limitation is that machines outside cannot start a connection to the guest unless a port forwarding rule has been added. Each virtual machine also has its own separate NAT network in this mode, which is why both of our machines can hold the address 10.0.2.15 without any conflict, and why they cannot use these addresses to talk to each other.
+
+\subsection{Host-only Networking}
+A host-only network is a private segment that connects the host computer and the virtual machines only. VirtualBox creates a virtual network adapter on the host, and every guest attached to the same host-only network can communicate with the host and with the other guests.
+
+Traffic on this segment does not leave the laptop. The services of the later laboratories can therefore use fixed local addresses that stay the same whether the laptop is connected at home, on the campus network or nowhere at all, and those services are not exposed to other users of the home or campus network. Using NAT and host-only adapters together gives each machine internet access on one interface and a stable lab address on the other.
+
+\subsection{Static IP Address}
+An IP address may be assigned automatically by DHCP or configured by hand as a static address. An automatically assigned address is convenient for client computers, but it can change when a lease expires or the machine restarts. A server has to be found at a known place, because DNS records, client settings and firewall rules all point to its address. For this reason the lab interfaces of both machines were given static addresses.
+
+The machines were configured with both IPv4 and IPv6 addresses, an arrangement known as dual stack. The IPv4 addresses belong to the private range 192.168.56.0/24. The IPv6 addresses are taken from 2001:db8::/32, a block reserved for documentation and examples, so they are suitable for an isolated laboratory but must not be used on the public internet. A single interface can also hold more than one address, which allows VM1 to present separate addresses for the DNS, web and mail services.
+
+\subsection{Netplan}
+Netplan is the tool that Ubuntu uses to describe network configuration. The administrator writes the desired settings in YAML files stored in \cmd{/etc/netplan/}, and Netplan converts them into configuration for the underlying network service. Since YAML expresses structure through indentation, a wrongly placed space can change the meaning of a file or make it invalid.
+
+Netplan does not read only one file. It processes all the active YAML files in name order and merges them, with later files able to add to or override earlier ones. An old file left in the directory can therefore introduce settings that the administrator did not intend. Netplan offers the \cmd{netplan try} command for testing a change safely and the \cmd{netplan apply} command for applying it directly.
+
+\subsection{Secure Shell (SSH)}
+Secure Shell is a protocol for logging in to and managing a computer over a network. All of the session, including the password and the commands typed, is encrypted, which makes SSH a safe replacement for older protocols such as Telnet that send information as plain text.
+
+Two separate checks take place during a connection. The server proves its identity with a host key, which the client remembers after the first connection and compares on later ones. The user is then authenticated, either with a password or with a key pair. Passwords were used for the logins shown in this report. Because a host key identifies one particular server, a cloned machine should be given new host keys so that the two machines do not appear to be the same one.
+
+\subsection{Docker and Docker Compose}
+Docker is a platform for running applications inside containers. An image is a packaged copy of an application and the files it depends on, and a container is a running instance of an image. Unlike a virtual machine, a container does not boot its own operating system kernel. It shares the kernel of the machine it runs on, so it starts quickly and uses comparatively little memory and disk space.
+
+Docker Compose is used when an application consists of one or more containers that have to be configured together. The services, their images, ports, volumes and networks are written in a single YAML file, and the whole set can then be started or stopped with one command. This also makes the setup easy to store in Git and to reproduce on another machine.
+
+\subsection{UFW Firewall}
+A firewall decides which network traffic is allowed into and out of a machine. The Linux kernel contains a packet filtering system, and Uncomplicated Firewall (UFW) is a front end that allows it to be managed with short commands. By default UFW denies incoming connections and allows outgoing ones, so each service that should be reachable needs its own rule.
+
+The order of the steps matters on a machine that is managed remotely. A rule allowing OpenSSH should be added before the firewall is enabled, or new SSH logins will be refused. It is also worth remembering for later laboratories that ports published by Docker containers are handled by Docker's own packet filtering rules and can bypass the rules set in UFW.
+
+\subsection{Git and GitHub}
+Git is a distributed version control system. It records changes to files as a series of commits, so that earlier versions can be examined or restored and it is possible to see who changed what. Every copy of a repository holds the history, and work can continue without a network connection.
+
+GitHub is a service that hosts Git repositories online. A shared repository gives all group members one place to obtain the latest configuration and to add their own work, and it serves as a record of how the environment was built.
+
+\section{Setup}
+\subsection{Hardware and Software Requirements}
+The laboratory was carried out on a laptop running Microsoft Windows 11. VirtualBox was installed on it as the virtualization software, and Ubuntu Server 26.04.1 LTS was used as the guest operating system for both virtual machines. The server edition has no graphical desktop, so it needs fewer resources and is managed from the command line. Table 1 summarises the environment.
+\begin{table}[H]\centering
+\caption{Hardware and software environment}
+\begin{tabular}{ll}
+\toprule
+Component & Specification\\
+\midrule
+Host operating system & Microsoft Windows 11\\
+Virtualization software & Oracle VirtualBox\\
+Guest operating system & Ubuntu Server 26.04.1 LTS\\
+VM1 hostname & ns1.team03.bct.lab\\
+VM2 hostname & ns2.team03.bct.lab\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Virtual Machine Configuration}
+The two virtual machines were given identical hardware resources, as listed in Table 2. One virtual processor, 2048 MB of memory and a 20 GB disk are sufficient for a server without a graphical interface running a small number of services. Both machines have the same adapter arrangement: the first adapter is attached to NAT and appears inside Ubuntu as \cmd{enp0s3}, while the second is attached to the host-only network and appears as \cmd{enp0s8}.
+\begin{table}[H]\centering
+\caption{Virtual machine specifications}
+\begin{tabular}{lll}
+\toprule
+Specification & VM1 & VM2\\
+\midrule
+CPU & 1 vCPU & 1 vCPU\\
+RAM & 2048 MB & 2048 MB\\
+Disk & 20 GB & 20 GB\\
+Network adapter 1 & NAT (\cmd{enp0s3}) & NAT (\cmd{enp0s3})\\
+Network adapter 2 & Host-only (\cmd{enp0s8}) & Host-only (\cmd{enp0s8})\\
+Hostname & ns1 & ns2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{IP Address and Hostname Configuration}
+Before configuring the machines, an address was reserved for each machine and service. VM1 holds three pairs of addresses, one for DNS, one for the web service and one for the mail service. VM2 holds one pair and will act as the secondary DNS server. The last part of each IPv6 address matches the last number of the corresponding IPv4 address, which makes the plan easier to remember and check. The complete plan is shown in Table 3.
+\begin{table}[H]\centering
+\caption{Laboratory address plan}
+\begin{tabular}{llll}
+\toprule
+Machine / Service & IPv4 address & IPv6 address & Name\\
+\midrule
+VM1 / DNS & 192.168.56.10 & 2001:db8:56::10 & ns1\\
+Web service & 192.168.56.20 & 2001:db8:56::20 & www\\
+Mail service & 192.168.56.30 & 2001:db8:56::30 & mail\\
+VM2 / Secondary DNS & 192.168.56.11 & 2001:db8:56::11 & ns2\\
+\bottomrule
+\end{tabular}
+
+\smallskip{\small All names are under \cmd{team03.bct.lab}.}
+\end{table}
+
+\subsection{Network Architecture}
+Figure 1 shows how the parts of the environment are connected. Each virtual machine reaches the internet through its own VirtualBox NAT network on \cmd{enp0s3}. Both machines are joined to a common host-only network on \cmd{enp0s8}, and the Windows host is attached to the same network. SSH sessions from the laptop and traffic between VM1 and VM2 travel over this second network, while package downloads use the first.
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small,
+  box/.style={draw,rounded corners=3pt,fill=blue!8,align=center,minimum height=10mm,minimum width=48mm},
+  net/.style={draw,rounded corners=3pt,fill=green!10,align=center,minimum height=8mm}]
+\node[net,minimum width=48mm] (n1) at (-3.6,3.6) {VirtualBox NAT\\10.0.2.0/24};
+\node[net,minimum width=48mm] (n2) at (3.6,3.6) {VirtualBox NAT\\10.0.2.0/24};
+\node[box] (v1) at (-3.6,1.7) {VM1: ns1\\192.168.56.10, .20, .30};
+\node[box] (v2) at (3.6,1.7) {VM2: ns2\\192.168.56.11};
+\node[net,minimum width=130mm] (h) at (0,-0.2) {Host-only network \quad 192.168.56.0/24 \quad 2001:db8:56::/64};
+\node[box] (w) at (0,-2) {Windows host (laptop)};
+\draw (n1) -- node[right]{enp0s3} (v1);
+\draw (n2) -- node[right]{enp0s3} (v2);
+\draw (v1) -- node[right]{enp0s8} (v1 |- h.north);
+\draw (v2) -- node[right]{enp0s8} (v2 |- h.north);
+\draw (h) -- (w);
+\end{tikzpicture}
+\caption{Laboratory network architecture}
+\end{figure}
+
+\section{Procedure}
+\subsection{Creation of VM1}
+A new virtual machine was created in VirtualBox for VM1 and Ubuntu Server was installed on it with the resources described above. The network adapters were set while the machine was powered off. Adapter 1 was attached to NAT, and Adapter 2 was attached to the \emph{VirtualBox Host-Only Ethernet Adapter}. The OpenSSH server was installed so that the machine could be managed from the host computer instead of only through the VirtualBox console window.
+
+\subsection{Network Configuration Using Netplan}
+The first step was to find the names of the network interfaces with \cmd{ip -br a}, which prints a brief list of the interfaces, their state and their addresses. The names had to be known because the Netplan file refers to each interface by name.
+
+The lab settings were then written to a new file, \cmd{/etc/netplan/01-lab.yaml}. Any other YAML file in the same directory, such as \cmd{50-cloud-init.yaml}, is renamed with a \cmd{.bak} extension. Netplan ignores files that do not end in \cmd{.yaml}, so the old settings are not merged with the new ones, but the original file is still available if it is needed again.
+\begin{code}
+pawan@ns1:~$ ip -br a
+pawan@ns1:~$ sudo mv /etc/netplan/50-cloud-init.yaml /etc/netplan/50-cloud-init.yaml.bak
+pawan@ns1:~$ sudo nano /etc/netplan/01-lab.yaml
+\end{code}
+The following configuration was entered for VM1. The interface \cmd{enp0s3} is left to obtain its settings by DHCP from VirtualBox. The interface \cmd{enp0s8} is given three IPv4 and three IPv6 addresses, with prefix lengths of 24 and 64 respectively. No gateway is set on this interface, since internet traffic is meant to leave through the NAT adapter.
+\begin{code}
+network:
+  version: 2
+  ethernets:
+    enp0s3:
+      dhcp4: true
+    enp0s8:
+      addresses:
+        - 192.168.56.10/24
+        - 192.168.56.20/24
+        - 192.168.56.30/24
+        - 2001:db8:56::10/64
+        - 2001:db8:56::20/64
+        - 2001:db8:56::30/64
+      nameservers:
+        addresses: [192.168.56.10, 2001:db8:56::10]
+        search: [team03.bct.lab]
+\end{code}
+The \cmd{nameservers} entries point to VM1 itself, over both IPv4 and IPv6, and \cmd{team03.bct.lab} is set as the search domain. These entries prepare the machine for the DNS server that will be configured in Lab 1.
+
+Next, \cmd{chmod 600} was used so that only the owner of the file, which is root, can read and change it. The configuration was then applied with \cmd{netplan try}. This command applies the new settings and waits for the user to confirm them. If no confirmation is given within the time limit, the previous settings are restored, which protects against a mistake that would cut off network access.
+\begin{code}
+pawan@ns1:~$ sudo chmod 600 /etc/netplan/01-lab.yaml
+pawan@ns1:~$ sudo netplan try
+\end{code}
+
+\subsection{Hostname Configuration}
+The fully qualified hostname of VM1 was set with \cmd{hostnamectl}, giving the machine a name that matches its place in the laboratory domain. The command \cmd{hostnamectl --static} was then used to read back the stored name and confirm the change.
+\begin{code}
+pawan@ns1:~$ sudo hostnamectl set-hostname ns1.team03.bct.lab
+pawan@ns1:~$ hostnamectl --static
+\end{code}
+
+\subsection{System Update and Package Installation}
+The system was brought up to date before any additional software was added. The command \cmd{apt update} downloads the current package lists from the repositories, and \cmd{apt full-upgrade} installs the newer versions of the installed packages, adding or removing dependencies where this is required.
+
+After the upgrade, a set of tools needed for the course was installed: Git for version control, curl for transferring data from web addresses, the BIND DNS utilities for querying name servers, the classic network utilities, the UFW firewall, and tree for displaying directory structures.
+\begin{code}
+pawan@ns1:~$ sudo apt update && sudo apt full-upgrade -y
+pawan@ns1:~$ sudo apt install -y git curl bind9-dnsutils net-tools ufw tree
+\end{code}
+
+\subsection{Docker Engine Installation}
+Docker was installed from the official APT repository maintained by Docker, so that the packages could be installed and later updated through APT like the rest of the system. The first stage was to add Docker's signing key. The \cmd{install -d} command creates the keyring directory with suitable permissions, \cmd{curl} downloads the key into it, and \cmd{chmod a+r} makes the key readable so that APT can use it to verify the packages.
+\begin{code}
+pawan@ns1:~$ sudo install -m 0755 -d /etc/apt/keyrings
+pawan@ns1:~$ sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+               -o /etc/apt/keyrings/docker.asc
+pawan@ns1:~$ sudo chmod a+r /etc/apt/keyrings/docker.asc
+\end{code}
+The repository was then described in a source file written with \cmd{tee}. The file records the address of the repository, the Ubuntu release, the processor architecture and the location of the signing key. The release name and architecture are filled in by the shell from the running system, which avoids typing them by hand.
+\begin{code}
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF2
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF2
+\end{code}
+Once the repository had been added, the package lists were refreshed and Docker Engine was installed along with its command line client, the containerd runtime, the Buildx plugin and the Compose plugin. The command \cmd{usermod -aG} adds the current user to the \cmd{docker} group, which allows Docker commands to be run without \cmd{sudo} after the user logs out and in again. Members of this group effectively have administrator rights, so it should contain only trusted users. Finally, the \cmd{hello-world} image and the version command were used to check the installation.
+\begin{code}
+pawan@ns1:~$ sudo apt update
+pawan@ns1:~$ sudo apt install -y docker-ce docker-ce-cli containerd.io \
+               docker-buildx-plugin docker-compose-plugin
+pawan@ns1:~$ sudo usermod -aG docker $USER
+pawan@ns1:~$ docker run --rm hello-world
+pawan@ns1:~$ docker compose version
+\end{code}
+
+\subsection{Firewall Configuration}
+The firewall was configured in a deliberate order. A rule for the OpenSSH application profile was added first, then the firewall was switched on, and finally its state and rules were listed. Adding the rule first ensures that remote logins continue to work once incoming connections are filtered.
+\begin{code}
+pawan@ns1:~$ sudo ufw allow OpenSSH
+pawan@ns1:~$ sudo ufw enable
+pawan@ns1:~$ sudo ufw status verbose
+\end{code}
+
+\subsection{Creation of the Group Git Repository}
+A repository was created on GitHub to hold the work of the group. It contains the details of the members, a guide to the Lab 0 setup and the screenshots used to verify it. Keeping the material for each laboratory in its own folder will let the repository grow in an orderly way as the course progresses. Its structure at the end of this laboratory is shown below.
+\begin{code}
+team03-internet-lab/
+|-- README.md
++-- Lab0/
+    |-- README.md
+    |-- VM1.png
+    |-- VM2.png
+    |-- docker.png
+    |-- pingUbuntu.png
+    |-- ssh1.png
+    |-- ssh2.png
+    |-- vm1tovm1.png
+    +-- vm2tovm1.png
+\end{code}
+Repository URL: \url{https://github.com/pk-021/team03-internet-lab}
+
+\subsection{Creation and Configuration of VM2}
+VM2 was produced by cloning VM1, which avoided repeating the installation of the operating system, the utilities and Docker. VM1 was first shut down and a snapshot was taken. A full clone was then made, with new MAC addresses generated for its network adapters so that the two machines would not present the same hardware addresses on the network. A full clone has its own copy of the virtual disk and does not depend on the original machine.
+
+A clone starts with the identity of the machine it was copied from, so that identity had to be changed. The hostname was set to that of the second name server, a new machine ID was generated, and the SSH host keys were removed and created again.
+\begin{code}
+pawan@ns2:~$ sudo hostnamectl set-hostname ns2.team03.bct.lab
+pawan@ns2:~$ sudo rm /etc/machine-id && sudo systemd-machine-id-setup
+pawan@ns2:~$ sudo rm /etc/ssh/ssh_host_* && sudo dpkg-reconfigure openssh-server
+\end{code}
+VM2 was then given its own addresses in \cmd{/etc/netplan/01-lab.yaml}. The structure of the file is the same as on VM1, but it carries only one IPv4 and one IPv6 address. The name server entries continue to point to VM1, because VM1 will be the primary DNS server.
+\begin{code}
+network:
+  version: 2
+  ethernets:
+    enp0s3:
+      dhcp4: true
+    enp0s8:
+      addresses:
+        - 192.168.56.11/24
+        - 2001:db8:56::11/64
+      nameservers:
+        addresses: [192.168.56.10, 2001:db8:56::10]
+        search: [team03.bct.lab]
+\end{code}
+As before, the permissions of the file were restricted and the settings were tested before being kept.
+\begin{code}
+pawan@ns2:~$ sudo chmod 600 /etc/netplan/01-lab.yaml
+pawan@ns2:~$ sudo netplan try
+\end{code}
+
+\subsection{Host Computer Configuration}
+With both virtual machines running, they were accessed from the Windows host using PowerShell or Command Prompt. Working through SSH is more convenient than using the VirtualBox console, since text can be copied and pasted and several sessions can be kept open side by side.
+\begin{code}
+PS> ssh pawan@192.168.56.10
+PS> ssh pawan@192.168.56.11
+\end{code}
+Until the DNS server is set up, the host cannot translate the laboratory names into addresses. This can optionally be handled by adding entries to the Windows \cmd{hosts} file, opened with Administrator rights. The file is located at:\\
+\path{C:\Windows\System32\drivers\etc\hosts}
+\begin{code}
+192.168.56.10  ns1.team03.bct.lab
+192.168.56.11  ns2.team03.bct.lab
+\end{code}
+If the host-only network is unavailable, port forwarding on the NAT adapter can serve as a temporary alternative. A chosen port on the host, such as 2222 or 2223, is forwarded to port 22 of a guest, and the SSH client connects to the loopback address of the laptop on that port. Table 4 lists the direct and fallback access paths.
+\begin{table}[H]\centering
+\caption{SSH access ports}
+\begin{tabular}{llll}
+\toprule
+Access path & Protocol & Port & Use\\
+\midrule
+Host-only SSH & TCP & 22 & VM1 and VM2 directly\\
+NAT forward & TCP & 2222 $\rightarrow$ 22 & VM1 fallback (\cmd{127.0.0.1})\\
+NAT forward & TCP & 2223 $\rightarrow$ 22 & VM2 fallback (\cmd{127.0.0.1})\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Snapshots and Host Tools}
+After the configuration was complete, both machines were shut down and a snapshot named \cmd{Lab 0 done} was taken in VirtualBox. This snapshot preserves a clean, working state to which the machines can be returned if something goes wrong in a later laboratory.
+
+The host computer was also prepared by installing Wireshark for capturing and examining network packets, Thunderbird as an email client, Cisco Packet Tracer for network simulation, draw.io Desktop for drawing diagrams and Git for working with the group repository.
+
+\newpage
+\section{Results}
+This section presents the terminal output recorded to verify the setup. The captures in Sections 5.1 and 5.2 begin with \cmd{hostnamectl --static} and \cmd{date}, which show the machine and the time of the capture. In the other terminal captures, the shell prompt or the login address identifies the machine. The Ubuntu guests show time in UTC.
+
+\subsection{VM1 Addresses, Docker Compose and Firewall}
+VM1 reports the hostname \cmd{ns1.team03.bct.lab}. The NAT interface \cmd{enp0s3} has received the address 10.0.2.15, and the host-only interface \cmd{enp0s8} is up and carries all six static laboratory addresses. The additional addresses beginning with \cmd{fe80} are link-local IPv6 addresses that the system creates automatically. The \cmd{docker0} bridge is listed as down, which is expected when no container is attached to it. Docker Compose version 5.8.1 is installed, and the firewall is active with OpenSSH allowed for both IPv4 and IPv6.
+\term{1}{vm1.png}{VM1 addresses, Docker Compose version and firewall rules}
+
+\subsection{VM2 Addresses, Docker Compose and Firewall}
+VM2 reports the hostname \cmd{ns2.team03.bct.lab}. Its host-only interface \cmd{enp0s8} carries 192.168.56.11/24 and 2001:db8:56::11/64, as given in the address plan. Docker Compose version 5.8.1 is present here as well. The first attempt to run \cmd{ufw status} failed because the command needs root privileges. Repeating it with \cmd{sudo} showed that the firewall is active and that OpenSSH is allowed.
+\term{1}{vm2.png}{VM2 addresses, Docker Compose version and firewall rules}
+
+\subsection{Internet Connectivity}
+To check access to the internet, VM1 was used to ping \cmd{ubuntu.com}. The name was resolved to 185.125.190.29, and all three echo requests were answered with no packet loss. The average round trip time was about 156 ms. This result shows that both name resolution and outward connectivity through the NAT adapter were working at the time of the test.
+\term{1}{pingUbuntu.png}{Ping from VM1 to ubuntu.com through NAT}
+
+\subsection{SSH from the Host Computer}
+SSH logins from the Windows Command Prompt to both machines succeeded using their host-only addresses. Each login banner reports Ubuntu 26.04.1 LTS and shows light use of the machine, with about 19 percent of the disk occupied and about 15 to 16 percent of the memory in use. The line recording the last login shows 192.168.56.1, which is the address of the host on the host-only network. This indicates that the sessions reached the machines over the intended interface and not through port forwarding.
+\term{0.74}{ssh1.png}{SSH login from Windows to VM1 (192.168.56.10)}
+\term{0.63}{ssh2.png}{SSH login from Windows to VM2 (192.168.56.11)}
+
+\subsection{Connectivity Between VM1 and VM2}
+The host-only link between the two machines was tested with IPv4 pings in both directions. In each direction two packets were sent and both replies were received. The average round trip time was 1.676 ms from VM1 to VM2 and 1.806 ms from VM2 to VM1. These times are far lower than those of the internet test, as would be expected for two machines running on the same laptop.
+\term{0.8}{vm1tovm1.png}{Ping from VM1 to VM2}
+\term{0.73}{vm2tovm1.png}{Ping from VM2 to VM1}
+
+\subsection{Docker Verification}
+Docker was verified on VM1 by running the \cmd{hello-world} test image with \cmd{sudo}. The container printed the message ``Hello from Docker!''. The explanation that follows the message confirms that the client contacted the Docker daemon, the image was obtained from Docker Hub, a container was created from it and its output was returned to the terminal.
+\term{0.9}{docker.png}{Docker hello-world on VM1}
+
+\section{Problems Faced and Solutions}
+\begin{enumerate}
+\item \textbf{Firewall status needed root access.} On VM2, running \cmd{ufw status} as an ordinary user returned the message ``You need to be root to run this script''. UFW manages the packet filter of the system, and reading or changing it requires administrator privileges. Running \cmd{sudo ufw status} and entering the password displayed the status and the rules.
+\item \textbf{Possible conflict between Netplan files.} Netplan merges every active YAML file, so a file left over from installation, such as \cmd{50-cloud-init.yaml}, could combine its settings with ours and produce unexpected behaviour. To keep \cmd{01-lab.yaml} as the only active configuration, other such files are renamed with a \cmd{.bak} extension. This keeps a copy for reference while preventing Netplan from reading it.
+\end{enumerate}
+
+\section{Conclusion}
+In this laboratory, two Ubuntu Server virtual machines were set up in VirtualBox as \cmd{ns1} and \cmd{ns2} of the domain \cmd{team03.bct.lab}. Each uses a NAT adapter for outside access and a host-only adapter with static IPv4 and IPv6 addresses configured through Netplan. VM1 carries the addresses planned for the DNS, web and mail services, and VM2 carries the address of the secondary DNS server.
+
+The captures show the planned addresses on both machines, Docker Compose installed, and UFW active with SSH permitted. They also show internet access from VM1, SSH logins from the Windows host, IPv4 replies between the two machines and a successful test container on VM1. A group repository records the setup.
+
+Through this work we practised creating and cloning virtual machines, planning addresses, writing a Netplan configuration and securing remote access in the correct order. The environment now forms the base for the DNS server of Lab 1 and for the services that follow it.
+
+\section{Answers to the Viva Questions}
+\subsection{Why does a server need a static IP address?}
+A server provides services that other machines must be able to find. Clients, DNS records and firewall rules refer to it by its address. If the address were assigned dynamically, it could change after a restart or a new DHCP lease, and all of those references would then point to the wrong place. The service might still be running, but to its users it would appear to be down, and the records and rules would have to be corrected by hand. A static address avoids this. It is especially important for a DNS server, because clients are configured with its address and cannot use a name to find it.
+
+\subsection{What is the difference between a virtual machine and a container?}
+A virtual machine emulates a complete computer. It has virtual hardware and boots a full guest operating system with its own kernel. A container, in contrast, is an isolated group of processes that shares the kernel of the host on which it runs, and it packages only the application and what the application depends on.
+
+This difference affects how each is used. Containers start faster and need less memory and disk space, so many of them can run on one machine. Virtual machines are heavier, but they give stronger isolation and can run an operating system different from that of the host. The two are often combined, as in this laboratory, where Docker runs inside an Ubuntu virtual machine on a Windows laptop.
+
+\subsection{What does netplan try do that netplan apply does not?}
+The command \cmd{netplan try} applies the new configuration and then waits for the user to confirm it. If no confirmation arrives before the timeout, which is 120 seconds by default, the previous configuration is restored. The command \cmd{netplan apply} makes the change without this safety step. The difference is important when working remotely: if a mistake breaks the connection, the user cannot confirm the change, and \cmd{netplan try} will normally return the machine to its earlier working state.
+
+\subsection{Why must SSH be allowed before enabling the firewall?}
+By default UFW blocks incoming connections that have not been explicitly allowed. If it is enabled without a rule for SSH, new remote logins are refused. An administrator who depends on SSH would then be locked out and would have to repair the machine from its console, which for a distant or hosted server may be difficult to reach. Adding the rule with \cmd{ufw allow OpenSSH} before running \cmd{ufw enable} prevents this situation.
+
+\section{References}
+\begin{enumerate}
+\item B. R. Dawadi et al., ``Internet \& Intranet Lab Manual, BCT, IOE Pulchowk.''
+\item Oracle, ``VirtualBox User Manual.'' \url{https://www.virtualbox.org/manual/}
+\item Ubuntu, ``Ubuntu Server Documentation.'' \url{https://documentation.ubuntu.com/server/}
+\item Canonical, ``Netplan Documentation.'' \url{https://netplan.readthedocs.io/}
+\item Docker, ``Install Docker Engine on Ubuntu.'' \url{https://docs.docker.com/engine/install/ubuntu/}
+\item Ubuntu, ``UFW.'' \url{https://help.ubuntu.com/community/UFW}
+\item Git, ``Git Documentation.'' \url{https://git-scm.com/doc}
+\end{enumerate}
+\end{document}
